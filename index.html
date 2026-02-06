@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Slot Machine Bingo</title>
+    <style>
+        :root {
+            --primary-color: #fce4ec; 
+            --accent-color: #81d4fa;  
+            --text-color: #5d4037;
+            --bg-color: #fff9f9;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start; /* ปรับให้เริ่มจากด้านบนเพื่อให้รองรับหน้าจอแนวตั้งได้ดี */
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px 10px;
+            color: var(--text-color);
+        }
+
+        h1 { 
+            margin: 10px 0; 
+            color: #ec407a; 
+            font-size: clamp(1.5rem, 5vw, 2.5rem); /* ปรับขนาดหัวข้อตามหน้าจอ */
+            text-align: center;
+        }
+
+        .controls { margin-bottom: 20px; width: 100%; text-align: center; }
+
+        button {
+            padding: 12px 30px;
+            font-size: clamp(1rem, 4vw, 1.2rem);
+            cursor: pointer;
+            background-color: #ff80ab;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        button:active { transform: scale(0.95); }
+        button:disabled { background-color: #ccc; transform: none; }
+
+        .bingo-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px; /* ระยะห่างระหว่างช่องบนมือถือ */
+            background: white;
+            padding: 12px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 500px; /* ขนาดใหญ่สุดเมื่อเปิดในคอม */
+        }
+
+        .slot-box {
+            aspect-ratio: 1 / 1; /* บังคับให้เป็นสี่เหลี่ยมจัตุรัสเสมอ */
+            border: 2px solid var(--primary-color);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fff;
+            overflow: hidden;
+            position: relative;
+            
+            /* การจัดการตัวอักษรให้ Fit */
+            padding: 4px;
+            font-weight: bold;
+            font-size: clamp(0.6rem, 3.5vw, 1.1rem); /* ปรับขนาดฟอนต์อัตโนมัติ */
+            text-align: center;
+            word-break: break-word; /* ให้ตัดคำถ้าคำยาวเกินไป */
+            line-height: 1.1;
+        }
+
+        /* เอฟเฟกต์ตอนกำลังหมุน */
+        .spinning {
+            animation: blur-spin 0.1s infinite;
+            color: #bbb;
+        }
+
+        @keyframes blur-spin {
+            0% { transform: translateY(-2px); filter: blur(1px); }
+            50% { transform: translateY(2px); filter: blur(0.5px); }
+            100% { transform: translateY(-2px); filter: blur(1px); }
+        }
+
+        .winner-cell {
+            background-color: var(--accent-color) !important;
+            color: white;
+            border-color: #4fc3f7;
+        }
+
+        /* สำหรับจอเล็กมากๆ */
+        @media (max-width: 350px) {
+            .bingo-grid { gap: 4px; padding: 8px; }
+            .slot-box { font-size: 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1> Bungo </h1>
+    
+    <div class="controls">
+        <button id="spinBtn" onclick="startBingo()">SPIN ALL!</button>
+    </div>
+
+    <div class="bingo-grid" id="grid"></div>
+
+    <script>
+        // ข้อมูลตัวอย่าง (คุณแก้ไขตรงนี้ได้เลย)
+        const dataPool = [
+            "AppleAppleApple", "BananaBananaBananaBanana", "Cherry", "Mango", "Kiwi",
+            "Grape", "Lemon", "Orange", "Papaya", "Peach",
+            "Pear", "Plum", "Berry", "Melon", "Coconut Coconut Coconut Coconut",
+            "Durian", "Guava", "Lychee", "AnanasAnanasAnanasAnanasAnanasAnanas", "Fig",
+            "Dates", "Lime", "Olive", "Apricot", "Bingo!"
+        ];
+
+        const gridElement = document.getElementById('grid');
+        const spinBtn = document.getElementById('spinBtn');
+        const cells = [];
+
+        function createGrid() {
+            for (let i = 0; i < 25; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'slot-box';
+                cell.innerText = '?';
+                gridElement.appendChild(cell);
+                cells.push(cell);
+            }
+        }
+
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function startBingo() {
+            spinBtn.disabled = true;
+            const shuffledData = shuffle([...dataPool]);
+
+            cells.forEach((cell, index) => {
+                cell.classList.remove('winner-cell');
+                cell.classList.add('spinning');
+                
+                const spinDuration = 800 + (index * 100); 
+                
+                const interval = setInterval(() => {
+                    const tempRandom = dataPool[Math.floor(Math.random() * dataPool.length)];
+                    cell.innerText = tempRandom;
+                }, 70);
+
+// มองหาบรรทัดที่สั่งหยุดหมุน (setTimeout ด้านล่างของ startBingo)
+setTimeout(() => {
+    clearInterval(interval);
+    cell.classList.remove('spinning');
+    
+    const finalValue = shuffledData[index];
+    cell.innerText = finalValue;
+
+    // --- ส่วนที่เพิ่มใหม่: ตรวจสอบความยาวและปรับฟอนต์ให้ Fit ---
+    if (finalValue.length > 10) {
+        cell.style.fontSize = "0.7rem"; // ถ้าข้อความยาวมาก ให้ฟอนต์เล็กสุด
+    } else if (finalValue.length > 6) {
+        cell.style.fontSize = "0.85rem"; // ความยาวปานกลาง
+    } else {
+        cell.style.fontSize = ""; // ใช้ค่ามาตรฐานจาก CSS (clamp)
+    }
+    // -----------------------------------------------------
+    
+    if (index === 24) spinBtn.disabled = false;
+}, spinDuration);
+            });
+        }
+
+        createGrid();
+    </script>
+</body>
+</html>
